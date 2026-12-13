@@ -1,0 +1,18 @@
+[package]
+name = "ants_circle_problem"
+version = "0.1.0"
+edition = "2024"
+author="theAester"
+
+[dependencies]
+anyhow="1.0.105"
+thiserror="2.0"
+macroquad="0.4.16"
+
+[[bin]]
+name="ants_circle_draw"
+path="src/main_graph.rs"
+
+[[bin]]
+name="ants_circle_cli"
+path="src/main.rs"

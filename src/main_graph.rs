@@ -1,0 +1,257 @@
+extern crate anyhow;
+extern crate thiserror;
+
+mod fixedpoint;
+mod model;
+mod random;
+
+use macroquad::prelude::*;
+use std::process::exit;
+
+use crate::{model::Circle, random::IORng};
+
+fn print_error_chain_and_die(err: &anyhow::Error) -> ! {
+    eprintln!("{err}");
+
+    let mut source = err.source();
+    while let Some(cause) = source {
+        eprintln!("Caused by: {cause}");
+        source = cause.source();
+    }
+    exit(1)
+}
+
+const COLORS: [u32; 17] = [
+    0xE6194B, 0x3CB44B, 0x4363D8, 0xFFE119, 0xF58231, 0x911EB4, 0x46F0F0, 0xF032E6, 0xBCF60C,
+    0xFABEBE, 0x008080, 0xE6BEFF, 0x9A6324, 0x800000, 0xAAFFC3, 0x808000, 0x000075,
+];
+
+#[macroquad::main("Ants on a circle")]
+async fn main() {
+    let rng = match IORng::new() {
+        Ok(s) => s,
+        Err(ref e) => print_error_chain_and_die(e),
+    };
+
+    //let delta = 0.0000041;
+    //let skip_ahead_cframes = 10_000;
+    let delta = 0.0001;
+    let skip_ahead_cframes = 1000;
+    let max_time = 100.into();
+    let mut circle = match Circle::new(16, max_time, delta.into(), rng) {
+        Ok(s) => s,
+        Err(ref e) => print_error_chain_and_die(e),
+    };
+    println!(
+        "Simulating ant movements. Time delta: {} up to time {}.",
+        delta,
+        max_time.as_f32()
+    );
+    let (pos, neg) = circle.get_speed_sign_parity();
+    println!("Speed parities: {neg} clockwise and {pos} counter-clockwise");
+    for i in 0..16 {
+        println!(
+            "Ant {:02} starting position: {:08.05} ({})",
+            i + 1,
+            circle.ants[i].theta.as_f32(),
+            circle.ants[i].speed,
+        );
+    }
+    // 2D graphics
+    enum PlayerState {
+        Idle,
+        Advance(bool),
+        Still,
+        Finished,
+    }
+    let mut state = PlayerState::Idle;
+    let starting_positions = circle.snapshot_ants();
+    loop {
+        // get controls
+        if is_key_pressed(KeyCode::Space) {
+            state = match state {
+                PlayerState::Still | PlayerState::Idle => PlayerState::Advance(false),
+                PlayerState::Finished => PlayerState::Finished,
+                PlayerState::Advance(_) => PlayerState::Still,
+            }
+        } else if is_key_pressed(KeyCode::Period) {
+            state = match state {
+                PlayerState::Advance(_) => PlayerState::Still,
+                PlayerState::Still | PlayerState::Idle => PlayerState::Advance(true),
+                PlayerState::Finished => PlayerState::Finished,
+            }
+        } else if is_key_pressed(KeyCode::Q) {
+            break;
+        }
+        // changin colonel's recipe is strongly discouraged... trust me bro.
+        let radius = screen_width().min(screen_height()) * 0.35;
+        //draw
+        clear_background(WHITE);
+        draw_poly_lines(
+            screen_width() / 2.0,
+            screen_height() / 2.0,
+            69, // cuz fuck your CPU
+            radius,
+            0.0,
+            4.0,
+            BLACK,
+        );
+        let target_ants = match (is_key_down(KeyCode::Backslash), &state) {
+            (true, PlayerState::Finished) => &starting_positions,
+            _ => &circle.ants,
+        };
+        for (i, ant) in target_ants.iter().enumerate() {
+            let mut theta: f32 = ant.theta.into();
+            theta /= 50.0;
+            theta *= 3.141592653589793238462643383279502884197169;
+            let x = radius * theta.cos();
+            let y = radius * theta.sin();
+            let text_x = (radius + 35.0) * theta.cos();
+            let text_y = (radius + 35.0) * theta.sin();
+            draw_circle(
+                screen_width() / 2.0 + x,
+                screen_height() / 2.0 - y,
+                10.0,
+                Color::from_hex(COLORS[i]),
+            );
+            let label = format!("{} {:.03}", i + 1, ant.theta.as_f32());
+            let dim = measure_text(&label, None, 38, 1.0);
+            draw_text(
+                label,
+                screen_width() / 2.0 + text_x + dim.width * 0.5 * (theta.cos() - 1.0),
+                (screen_height() + dim.height) / 2.0 - text_y,
+                38.0,
+                BLACK,
+            );
+        }
+        draw_text(
+            format!("Time: {:.06}", circle.time().as_f32()),
+            60.0,
+            60.0,
+            48.0,
+            BLACK,
+        );
+        let (pos, neg) = circle.get_speed_sign_parity();
+        draw_text(
+            format!("Ant speed parity: {neg}  clockwise, {pos} anticlockwise"),
+            60.0,
+            90.0,
+            35.0,
+            BLACK,
+        );
+        // draw usage hints
+        match state {
+            PlayerState::Idle => {
+                let helper_text = format!(
+                    "Press space to Start\t| Press \".\" to advance frame-by-frame\t|\tQ: Close"
+                );
+                let dim = measure_text(&helper_text, None, 32, 1.0);
+                draw_text(
+                    helper_text,
+                    (screen_width() - dim.width) / 2.0,
+                    screen_height() - 15.0,
+                    32.0,
+                    BLACK,
+                );
+            }
+            PlayerState::Advance(false) => {
+                let helper_text = format!(
+                    "<Space>: Pause animation\t|\t<Peroid>: advance frame-by-frame\t|\tQ: close"
+                );
+                let dim = measure_text(&helper_text, None, 32, 1.0);
+                draw_text(
+                    helper_text,
+                    (screen_width() - dim.width) / 2.0,
+                    screen_height() - 15.0,
+                    32.0,
+                    BLACK,
+                );
+            }
+            PlayerState::Still | PlayerState::Advance(true) => {
+                let helper_text = format!(
+                    "<Space>: Play animation\t|\t<Peroid>: advance frame-by-frame\t|\tQ: close"
+                );
+                let dim = measure_text(&helper_text, None, 32, 1.0);
+                draw_text(
+                    helper_text,
+                    (screen_width() - dim.width) / 2.0,
+                    screen_height() - 15.0,
+                    32.0,
+                    BLACK,
+                );
+            }
+            PlayerState::Finished => {
+                let helper_text = match is_key_down(KeyCode::Backslash) {
+                    false => format!("Hold <BackSlash>: View Initial configuration\t|\tQ: close"),
+                    true => format!("Release <BackSlash>: View Final configuration\t|\tQ: close"),
+                };
+                let dim = measure_text(&helper_text, None, 32, 1.0);
+                draw_text(
+                    helper_text,
+                    (screen_width() - dim.width) / 2.0,
+                    screen_height() - 15.0,
+                    32.0,
+                    BLACK,
+                );
+
+                let helper_text = match is_key_down(KeyCode::Backslash) {
+                    false => format!("Final configuration"),
+                    true => format!("Initial configuration"),
+                };
+                let dim = measure_text(&helper_text, None, 45, 1.0);
+                draw_text(
+                    helper_text,
+                    (screen_width() - dim.width) / 2.0,
+                    (screen_height() + dim.height) / 2.0,
+                    45.0,
+                    GRAY,
+                );
+            }
+        };
+        next_frame().await;
+
+        // then update
+        if circle.time() >= max_time {
+            state = PlayerState::Finished
+        }
+        match state {
+            PlayerState::Still | PlayerState::Finished | PlayerState::Idle => {
+                continue;
+            }
+            PlayerState::Advance(_) => {}
+        };
+
+        if circle.time().as_f32() + delta * (skip_ahead_cframes as f32) < max_time.as_f32() {
+            // WOOOOOOSH
+            for _ in 0..skip_ahead_cframes {
+                circle
+                    .step()
+                    .unwrap_or_else(|ref e| print_error_chain_and_die(e));
+            }
+        } else {
+            // Continue ONLY until max_time on the DOT
+            println!("Entered the path");
+            while circle.time() < max_time {
+                circle
+                    .step()
+                    .unwrap_or_else(|ref e| print_error_chain_and_die(e));
+            }
+        }
+        match state {
+            PlayerState::Advance(true) => {
+                state = PlayerState::Still;
+            }
+            _ => {}
+        }
+    }
+    println!("");
+    println!("Simulation finished at time: {}", circle.time());
+    for i in 0..16 {
+        println!(
+            "Ant {:02} finish position: {:08.05} ({})",
+            i + 1,
+            circle.ants[i].theta.as_f32(),
+            circle.ants[i].speed
+        );
+    }
+}
