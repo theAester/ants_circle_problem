@@ -5,7 +5,7 @@ mod fixedpoint;
 mod model;
 mod random;
 
-use macroquad::prelude::*;
+use macroquad::prelude as mq;
 use std::process::exit;
 
 use crate::{model::Circle, random::IORng};
@@ -26,8 +26,8 @@ const COLORS: [u32; 17] = [
     0xFABEBE, 0x008080, 0xE6BEFF, 0x9A6324, 0x800000, 0xAAFFC3, 0x808000, 0x000075,
 ];
 
-fn window_conf() -> Conf {
-    Conf {
+fn window_conf() -> mq::Conf {
+    mq::Conf {
         window_title: "Ants on a circle".to_owned(),
         window_width: 1377,
         window_height: 922,
@@ -62,19 +62,19 @@ async fn main() {
     let mut starting_positions = circle.snapshot_ants();
     loop {
         // get controls
-        if is_key_pressed(KeyCode::Space) {
+        if mq::is_key_pressed(mq::KeyCode::Space) {
             state = match state {
                 PlayerState::Still | PlayerState::Idle => PlayerState::Advance(false),
                 PlayerState::Finished => PlayerState::Finished,
                 PlayerState::Advance(_) => PlayerState::Still,
             }
-        } else if is_key_pressed(KeyCode::Period) {
+        } else if mq::is_key_pressed(mq::KeyCode::Period) {
             state = match state {
                 PlayerState::Advance(_) => PlayerState::Still,
                 PlayerState::Still | PlayerState::Idle => PlayerState::Advance(true),
                 PlayerState::Finished => PlayerState::Finished,
             }
-        } else if is_key_pressed(KeyCode::R) {
+        } else if mq::is_key_pressed(mq::KeyCode::R) {
             state = match state {
                 PlayerState::Still => PlayerState::Still,
                 PlayerState::Advance(b) => PlayerState::Advance(b),
@@ -84,24 +84,24 @@ async fn main() {
                     PlayerState::Idle
                 }
             }
-        } else if is_key_pressed(KeyCode::Q) {
+        } else if mq::is_key_pressed(mq::KeyCode::Q) {
             break;
         }
         //             changin colonel's recipe is strongly discouraged... trust me bro.
         //                                                       ↓
-        let radius = screen_width().min(screen_height()) * 0.344;
+        let radius = mq::screen_width().min(mq::screen_height()) * 0.344;
         //draw
-        clear_background(WHITE);
-        draw_poly_lines(
-            screen_width() / 2.0,
-            screen_height() / 2.0,
+        mq::clear_background(mq::WHITE);
+        mq::draw_poly_lines(
+            mq::screen_width() / 2.0,
+            mq::screen_height() / 2.0,
             69, // cuz fuck your CPU
             radius,
             0.0,
             4.0,
-            BLACK,
+            mq::BLACK,
         );
-        let target_ants = match (is_key_down(KeyCode::Backslash), &state) {
+        let target_ants = match (mq::is_key_down(mq::KeyCode::Backslash), &state) {
             (true, PlayerState::Finished) => &starting_positions,
             _ => &circle.ants,
         };
@@ -113,80 +113,80 @@ async fn main() {
             let y = radius * theta.sin();
             let text_x = (radius + 35.0) * theta.cos();
             let text_y = (radius + 35.0) * theta.sin();
-            draw_circle(
-                screen_width() / 2.0 + x,
-                screen_height() / 2.0 - y,
+            mq::draw_circle(
+                mq::screen_width() / 2.0 + x,
+                mq::screen_height() / 2.0 - y,
                 10.0,
-                Color::from_hex(COLORS[i]),
+                mq::Color::from_hex(COLORS[i]),
             );
             let label = format!("{} {:.03}", i + 1, ant.theta.as_f32());
-            let dim = measure_text(&label, None, 38, 1.0);
-            draw_text(
+            let dim = mq::measure_text(&label, None, 38, 1.0);
+            mq::draw_text(
                 label,
-                screen_width() / 2.0 + text_x + dim.width * 0.5 * (theta.cos() - 1.0),
-                (screen_height() + dim.height) / 2.0 - text_y,
+                mq::screen_width() / 2.0 + text_x + dim.width * 0.5 * (theta.cos() - 1.0),
+                (mq::screen_height() + dim.height) / 2.0 - text_y,
                 38.0,
-                BLACK,
+                mq::BLACK,
             );
         }
-        draw_text(
+        mq::draw_text(
             format!("Time: {:.06}", circle.time().as_f32()),
             60.0,
             60.0,
             48.0,
-            BLACK,
+            mq::BLACK,
         );
         let (pos, neg) = circle.get_speed_sign_parity();
-        draw_text(
+        mq::draw_text(
             format!("Ant speed parity: {neg}  clockwise, {pos} anticlockwise"),
             60.0,
             90.0,
             35.0,
-            BLACK,
+            mq::BLACK,
         );
-        // draw usage hints
+        // draw helper text
         match state {
             PlayerState::Idle => {
                 let helper_text = format!(
                     "Press space to Start\t| Press \".\" to advance frame-by-frame\t|\tR: new configuration\t|\tQ: Close"
                 );
-                let dim = measure_text(&helper_text, None, 32, 1.0);
-                draw_text(
+                let dim = mq::measure_text(&helper_text, None, 32, 1.0);
+                mq::draw_text(
                     helper_text,
-                    (screen_width() - dim.width) / 2.0,
-                    screen_height() - 15.0,
+                    (mq::screen_width() - dim.width) / 2.0,
+                    mq::screen_height() - 15.0,
                     32.0,
-                    BLACK,
+                    mq::BLACK,
                 );
             }
             PlayerState::Advance(false) => {
                 let helper_text = format!(
                     "<Space>: Pause animation\t|\t<Peroid>: advance frame-by-frame\t|\tQ: close"
                 );
-                let dim = measure_text(&helper_text, None, 32, 1.0);
-                draw_text(
+                let dim = mq::measure_text(&helper_text, None, 32, 1.0);
+                mq::draw_text(
                     helper_text,
-                    (screen_width() - dim.width) / 2.0,
-                    screen_height() - 15.0,
+                    (mq::screen_width() - dim.width) / 2.0,
+                    mq::screen_height() - 15.0,
                     32.0,
-                    BLACK,
+                    mq::BLACK,
                 );
             }
             PlayerState::Still | PlayerState::Advance(true) => {
                 let helper_text = format!(
                     "<Space>: Play animation\t|\t<Peroid>: advance frame-by-frame\t|\tQ: close"
                 );
-                let dim = measure_text(&helper_text, None, 32, 1.0);
-                draw_text(
+                let dim = mq::measure_text(&helper_text, None, 32, 1.0);
+                mq::draw_text(
                     helper_text,
-                    (screen_width() - dim.width) / 2.0,
-                    screen_height() - 15.0,
+                    (mq::screen_width() - dim.width) / 2.0,
+                    mq::screen_height() - 15.0,
                     32.0,
-                    BLACK,
+                    mq::BLACK,
                 );
             }
             PlayerState::Finished => {
-                let helper_text = match is_key_down(KeyCode::Backslash) {
+                let helper_text = match mq::is_key_down(mq::KeyCode::Backslash) {
                     false => format!(
                         "Hold <BackSlash>: View Initial configuration\t|\tR: restart with new configuration\t|\tQ: close"
                     ),
@@ -194,30 +194,30 @@ async fn main() {
                         "Release <BackSlash>: View Final configuration\t|\tR: restart with new configuration\t|\tQ: close"
                     ),
                 };
-                let dim = measure_text(&helper_text, None, 32, 1.0);
-                draw_text(
+                let dim = mq::measure_text(&helper_text, None, 32, 1.0);
+                mq::draw_text(
                     helper_text,
-                    (screen_width() - dim.width) / 2.0,
-                    screen_height() - 15.0,
+                    (mq::screen_width() - dim.width) / 2.0,
+                    mq::screen_height() - 15.0,
                     32.0,
-                    BLACK,
+                    mq::BLACK,
                 );
 
-                let helper_text = match is_key_down(KeyCode::Backslash) {
+                let helper_text = match mq::is_key_down(mq::KeyCode::Backslash) {
                     false => format!("Final configuration"),
                     true => format!("Initial configuration"),
                 };
-                let dim = measure_text(&helper_text, None, 45, 1.0);
-                draw_text(
+                let dim = mq::measure_text(&helper_text, None, 45, 1.0);
+                mq::draw_text(
                     helper_text,
-                    (screen_width() - dim.width) / 2.0,
-                    (screen_height() + dim.height) / 2.0,
+                    (mq::screen_width() - dim.width) / 2.0,
+                    (mq::screen_height() + dim.height) / 2.0,
                     45.0,
-                    GRAY,
+                    mq::GRAY,
                 );
             }
         };
-        next_frame().await;
+        mq::next_frame().await;
 
         // then update
         if circle.time() >= max_time {

@@ -161,6 +161,7 @@ impl IORng {
     #[cfg(target_os = "windows")] //TODO: change to windows
     pub fn advance_buffer(&mut self) -> Result<(), IORngError> {
         fill_random(&mut self.buffer)?;
+        Ok(())
     }
 }
 

@@ -2,7 +2,7 @@
 name = "ants_circle_problem"
 version = "0.1.0"
 edition = "2024"
-author="theAester"
+authors=["theAester <hiradcodes@yahoo.com"]
 
 [dependencies]
 anyhow="1.0.105"
