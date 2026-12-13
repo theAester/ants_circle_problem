@@ -288,6 +288,7 @@ where
     T: Rng<E>,
 {
     pub ants: Vec<Ant>,
+    ant_count: usize,
     time: Time,
     max_time: Time,
     rng: Box<T>,
@@ -336,12 +337,50 @@ where
         }
         Ok(Circle {
             max_time: max_time,
+            ant_count: ants,
             ants: ants_vec,
             time: Time::zero(),
             time_delta: time_delta,
             rng: Box::new(rng),
             _error: PhantomData,
         })
+    }
+
+    pub fn reset(&mut self) -> Result<()> {
+        'outer: loop {
+            self.ants.clear();
+            self.ants.push(Ant::new(Position::from(0.0), 1.0.into())); // put the red
+            // ant on zero
+            for _ in 1..self.ant_count {
+                let pos = self
+                    .rng
+                    .rand_f32()
+                    .map_err(|e| e.into())
+                    .context("Could not initiate circle")?
+                    * 100.0;
+
+                let dir = self.rng.rand_u8().map_err(|e| e.into())?;
+
+                self.ants.push(Ant::new(
+                    pos.into(),
+                    if dir >= 128 {
+                        Speed::from(-1.0)
+                    } else {
+                        Speed::from(1.0)
+                    },
+                ));
+            }
+            // make sure no ants are already colliding!
+            let mut seen = HashSet::new();
+            for ant in &self.ants {
+                if !seen.insert(ant.theta) {
+                    continue 'outer;
+                }
+            }
+            self.time = 0.into();
+            break;
+        }
+        Ok(())
     }
 
     // same speed magnitude specific!!!

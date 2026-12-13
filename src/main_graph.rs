@@ -26,7 +26,16 @@ const COLORS: [u32; 17] = [
     0xFABEBE, 0x008080, 0xE6BEFF, 0x9A6324, 0x800000, 0xAAFFC3, 0x808000, 0x000075,
 ];
 
-#[macroquad::main("Ants on a circle")]
+fn window_conf() -> Conf {
+    Conf {
+        window_title: "Ants on a circle".to_owned(),
+        window_width: 1377,
+        window_height: 922,
+        ..Default::default()
+    }
+}
+
+#[macroquad::main(window_conf)]
 async fn main() {
     let rng = match IORng::new() {
         Ok(s) => s,
@@ -35,28 +44,13 @@ async fn main() {
 
     //let delta = 0.0000041;
     //let skip_ahead_cframes = 10_000;
-    let delta = 0.0001;
-    let skip_ahead_cframes = 1000;
+    let delta = 0.002;
+    let skip_ahead_cframes = 70;
     let max_time = 100.into();
     let mut circle = match Circle::new(16, max_time, delta.into(), rng) {
         Ok(s) => s,
         Err(ref e) => print_error_chain_and_die(e),
     };
-    println!(
-        "Simulating ant movements. Time delta: {} up to time {}.",
-        delta,
-        max_time.as_f32()
-    );
-    let (pos, neg) = circle.get_speed_sign_parity();
-    println!("Speed parities: {neg} clockwise and {pos} counter-clockwise");
-    for i in 0..16 {
-        println!(
-            "Ant {:02} starting position: {:08.05} ({})",
-            i + 1,
-            circle.ants[i].theta.as_f32(),
-            circle.ants[i].speed,
-        );
-    }
     // 2D graphics
     enum PlayerState {
         Idle,
@@ -65,7 +59,7 @@ async fn main() {
         Finished,
     }
     let mut state = PlayerState::Idle;
-    let starting_positions = circle.snapshot_ants();
+    let mut starting_positions = circle.snapshot_ants();
     loop {
         // get controls
         if is_key_pressed(KeyCode::Space) {
@@ -80,11 +74,22 @@ async fn main() {
                 PlayerState::Still | PlayerState::Idle => PlayerState::Advance(true),
                 PlayerState::Finished => PlayerState::Finished,
             }
+        } else if is_key_pressed(KeyCode::R) {
+            state = match state {
+                PlayerState::Still => PlayerState::Still,
+                PlayerState::Advance(b) => PlayerState::Advance(b),
+                PlayerState::Idle | PlayerState::Finished => {
+                    circle.reset().map_err(|ref e| print_error_chain_and_die(e));
+                    starting_positions = circle.snapshot_ants();
+                    PlayerState::Idle
+                }
+            }
         } else if is_key_pressed(KeyCode::Q) {
             break;
         }
-        // changin colonel's recipe is strongly discouraged... trust me bro.
-        let radius = screen_width().min(screen_height()) * 0.35;
+        //             changin colonel's recipe is strongly discouraged... trust me bro.
+        //                                                       ↓
+        let radius = screen_width().min(screen_height()) * 0.344;
         //draw
         clear_background(WHITE);
         draw_poly_lines(
@@ -143,7 +148,7 @@ async fn main() {
         match state {
             PlayerState::Idle => {
                 let helper_text = format!(
-                    "Press space to Start\t| Press \".\" to advance frame-by-frame\t|\tQ: Close"
+                    "Press space to Start\t| Press \".\" to advance frame-by-frame\t|\tR: new configuration\t|\tQ: Close"
                 );
                 let dim = measure_text(&helper_text, None, 32, 1.0);
                 draw_text(
@@ -182,8 +187,12 @@ async fn main() {
             }
             PlayerState::Finished => {
                 let helper_text = match is_key_down(KeyCode::Backslash) {
-                    false => format!("Hold <BackSlash>: View Initial configuration\t|\tQ: close"),
-                    true => format!("Release <BackSlash>: View Final configuration\t|\tQ: close"),
+                    false => format!(
+                        "Hold <BackSlash>: View Initial configuration\t|\tR: restart with new configuration\t|\tQ: close"
+                    ),
+                    true => format!(
+                        "Release <BackSlash>: View Final configuration\t|\tR: restart with new configuration\t|\tQ: close"
+                    ),
                 };
                 let dim = measure_text(&helper_text, None, 32, 1.0);
                 draw_text(
@@ -230,12 +239,12 @@ async fn main() {
             }
         } else {
             // Continue ONLY until max_time on the DOT
-            println!("Entered the path");
             while circle.time() < max_time {
                 circle
                     .step()
                     .unwrap_or_else(|ref e| print_error_chain_and_die(e));
             }
+            println!("Stopped.");
         }
         match state {
             PlayerState::Advance(true) => {
@@ -243,15 +252,5 @@ async fn main() {
             }
             _ => {}
         }
-    }
-    println!("");
-    println!("Simulation finished at time: {}", circle.time());
-    for i in 0..16 {
-        println!(
-            "Ant {:02} finish position: {:08.05} ({})",
-            i + 1,
-            circle.ants[i].theta.as_f32(),
-            circle.ants[i].speed
-        );
     }
 }

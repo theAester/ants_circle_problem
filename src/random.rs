@@ -16,6 +16,8 @@ pub enum IORngError {
     OriginFileReadError(#[source] StdError),
     #[error("Could not get Random bytes ")]
     RandomByteError(#[source] Box<IORngError>),
+    #[error("A call to BCryptGenRandom failed with code {status}")]
+    WindowsRandomCall { status: i32 },
 }
 
 const IORNG_BUFFER_SIZE: usize = 1024;
@@ -23,10 +25,47 @@ const IORNG_BUFFER_SIZE: usize = 1024;
 #[derive(Debug)]
 #[allow(unused)]
 pub struct IORng {
-    handle: File,
+    handle: Option<File>,
     seek: usize,
     buffer: Vec<u8>,
     offset: usize,
+}
+
+#[cfg(target_os = "windows")] //TODO: change to windows
+#[link(name = "bcrypt")]
+unsafe extern "system" {
+    fn BCryptGenRandom(
+        h_algorithm: *mut core::ffi::c_void,
+        buffer: *mut u8,
+        buffer_len: u32,
+        flags: u32,
+    ) -> i32; // NTSTATUS
+}
+
+#[cfg(target_os = "windows")]
+fn fill_random(buffer: &mut Vec<u8>) -> Result<(), IORngError> {
+    const BCRYPT_USE_SYSTEM_PREFERRED_RNG: u32 = 0x0000_0002;
+
+    let len = match u32::try_from(buffer.len()) {
+        Ok(s) => s,
+        Err(_) => return Err(IORngError::WindowsRandomCall { status: -1 }),
+    };
+
+    // Null algorithm handle is required with the system-preferred RNG flag.
+    let status = unsafe {
+        BCryptGenRandom(
+            core::ptr::null_mut(),
+            buffer.as_mut_ptr(),
+            len,
+            BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+        )
+    };
+
+    if status >= 0 {
+        Ok(())
+    } else {
+        Err(IORngError::WindowsRandomCall { status: status })
+    }
 }
 
 #[allow(unused)]
@@ -82,6 +121,7 @@ where
 
 #[allow(unused)]
 impl IORng {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     pub fn new() -> Result<IORng> {
         const PATH: &str = "/dev/urandom";
         let mut rand_file = File::open(PATH).map_err(IORngError::OriginFileOpenError)?;
@@ -90,17 +130,37 @@ impl IORng {
             .read_exact(&mut buffer)
             .map_err(IORngError::OriginFileReadError)?;
         Ok(IORng {
-            handle: rand_file,
+            handle: Some(rand_file),
             seek: 0usize,
             buffer: buffer,
             offset: 0usize,
         })
     }
 
+    #[cfg(target_os = "windows")] //TODO: change to windows
+    pub fn new() -> Result<IORng> {
+        let mut buffer = vec![0u8; IORNG_BUFFER_SIZE];
+        fill_random(&mut buffer)?;
+        Ok(IORng {
+            handle: None,
+            seek: 0usize,
+            buffer: buffer,
+            offset: 0usize,
+        })
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     pub fn advance_buffer(&mut self) -> Result<(), IORngError> {
         self.handle
+            .as_ref()
+            .unwrap()
             .read_exact(&mut self.buffer)
             .map_err(IORngError::OriginFileReadError)
+    }
+
+    #[cfg(target_os = "windows")] //TODO: change to windows
+    pub fn advance_buffer(&mut self) -> Result<(), IORngError> {
+        fill_random(&mut self.buffer)?;
     }
 }
 

@@ -7,7 +7,10 @@ mod random;
 
 use std::process::exit;
 
-use crate::{model::Circle, random::IORng};
+use crate::{
+    model::{Circle, Speed},
+    random::IORng,
+};
 
 fn print_error_chain_and_die(err: &anyhow::Error) -> ! {
     eprintln!("{err}");
@@ -26,7 +29,7 @@ fn main() {
         Err(ref e) => print_error_chain_and_die(e),
     };
 
-    let delta = 0.0001;
+    let delta = 0.001;
     //let delta = 0.0000041;
     let max_time = 100.into();
     let mut circle = match Circle::new(16, max_time, delta.into(), rng) {
@@ -39,13 +42,17 @@ fn main() {
         delta, max_time
     );
     let (pos, neg) = circle.get_speed_sign_parity();
-    println!("Speed parities: {neg} clockwise and {pos} counter-clockwise");
+    println!("Speed parities: {neg} clockwise and {pos} anticlockwise");
     for i in 0..16 {
         println!(
-            "Ant {:02} starting position: {:08.05} ({})",
+            "Ant {:02} starting position: {:010.08} ({})",
             i + 1,
             circle.ants[i].theta.as_f32(),
-            circle.ants[i].speed,
+            if circle.ants[i].speed == Speed::one() {
+                "anticlockwise"
+            } else {
+                "clockwise"
+            },
         );
     }
     circle
@@ -55,10 +62,14 @@ fn main() {
     println!("Simulation finished at time: {}", circle.time());
     for i in 0..16 {
         println!(
-            "Ant {:02} finish position: {:08.05} ({})",
+            "Ant {:02} finish position: {:010.08} ({})",
             i + 1,
             circle.ants[i].theta.as_f32(),
-            circle.ants[i].speed
+            if circle.ants[i].speed == Speed::one() {
+                "anticlockwise"
+            } else {
+                "clockwise"
+            },
         );
     }
 }
