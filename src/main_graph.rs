@@ -8,7 +8,10 @@ mod random;
 use macroquad::prelude as mq;
 use std::process::exit;
 
-use crate::{model::Circle, random::IORng};
+use crate::{
+    model::{Circle, Time},
+    random::IORng,
+};
 
 fn print_error_chain_and_die(err: &anyhow::Error) -> ! {
     eprintln!("{err}");
@@ -42,12 +45,24 @@ async fn main() {
         Err(ref e) => print_error_chain_and_die(e),
     };
 
+    // just to be sure lmao
     //let delta = 0.0000041;
     //let skip_ahead_cframes = 10_000;
-    let delta = 0.002;
-    let skip_ahead_cframes = 70;
-    let max_time = 100.into();
-    let mut circle = match Circle::new(16, max_time, delta.into(), rng) {
+
+    // more reasonable values.
+    // for best results make sure 100 / (delta*skip_ahead_cframes) is integer
+    let delta = 0.0025;
+    let skip_ahead_cframes: usize = 50;
+    let max_time = 100.0;
+    let frames = max_time / (delta * skip_ahead_cframes as f32);
+    if frames.floor() != frames {
+        eprintln!(
+            "WARNING: Time 100.0 corresponds to a fraction of a frame. consider re-adjusting delta and skip_cframes."
+        );
+    }
+    let delta: Time = delta.into();
+    let max_time: Time = max_time.into();
+    let mut circle = match Circle::new(16, max_time, delta, rng) {
         Ok(s) => s,
         Err(ref e) => print_error_chain_and_die(e),
     };
@@ -230,7 +245,8 @@ async fn main() {
             PlayerState::Advance(_) => {}
         };
 
-        if circle.time().as_f32() + delta * (skip_ahead_cframes as f32) < max_time.as_f32() {
+        if circle.time().as_f32() + delta.as_f32() * (skip_ahead_cframes as f32) < max_time.as_f32()
+        {
             // WOOOOOOSH
             for _ in 0..skip_ahead_cframes {
                 circle

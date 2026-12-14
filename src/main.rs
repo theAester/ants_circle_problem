@@ -29,7 +29,8 @@ fn main() {
         Err(ref e) => print_error_chain_and_die(e),
     };
 
-    let delta = 0.001;
+    let delta = 0.001; // lower = better resolution = less chance of collision error = longer
+    // run time. thanks to the collision code being what it is 0.001 is already very generous.
     //let delta = 0.0000041;
     let max_time = 100.into();
     let mut circle = match Circle::new(16, max_time, delta.into(), rng) {
