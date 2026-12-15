@@ -35,5 +35,5 @@ cargo run --bin ants_circle_cli --release
 ## Advanced
 The graphical program is made using `macroquad` Which can very easily output `WASM` files.
 The ONLY reason I'm not doing this myself is because I don't currently have access to a VPS and I don't want to pay for one.
-If you do have a VPS it is EXTREMELY easy to compile this to WASM and host it on the web for easier access. If you do please let me know so I can link to your website on this repository.
+If you do have a VPS (or really, any website host that supports serving web assembly) it is EXTREMELY easy to compile this to WASM and host it on the web for easier access. If you do please let me know so I can link to your website on this repository.
 see [here](https://github.com/not-fl3/macroquad#wasm) for instructions.
